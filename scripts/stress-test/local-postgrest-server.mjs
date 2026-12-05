@@ -75,6 +75,7 @@ db.exec(`
   CREATE TABLE IF NOT EXISTS participants (
     id TEXT PRIMARY KEY,
     exam_number TEXT NOT NULL UNIQUE,
+    nisn TEXT NOT NULL DEFAULT '',
     full_name TEXT NOT NULL,
     class_name TEXT NOT NULL,
     birth_place TEXT NOT NULL DEFAULT '',

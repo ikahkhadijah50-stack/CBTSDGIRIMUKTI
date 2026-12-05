@@ -124,6 +124,7 @@ async function main() {
     const code = String(idx + 1).padStart(4, '0');
     return {
       exam_number: `${STRESS_PREFIX}${code}`,
+      nisn: `011900${code}`,
       full_name: `Peserta Stress Dev ${code}`,
       class_name: STRESS_CLASS_NAME,
       birth_place: 'Kota Uji',
@@ -135,7 +136,7 @@ async function main() {
   const { data: insertedParticipants, error: pErr } = await client
     .from('participants')
     .insert(participantRows)
-    .select('id, exam_number, full_name, class_name');
+    .select('id, exam_number, nisn, full_name, class_name');
   if (pErr) throw pErr;
 
   const manifest = {

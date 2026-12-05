@@ -38,7 +38,8 @@ export const AdminExamCardsTab: React.FC<AdminExamCardsTabProps> = ({ data }) =>
           (selectedClass === 'all' || participant.class_name === selectedClass) &&
           (!query ||
             participant.full_name.toLocaleLowerCase('id').includes(query) ||
-            participant.exam_number.toLocaleLowerCase('id').includes(query))
+            participant.exam_number.toLocaleLowerCase('id').includes(query) ||
+            (participant.nisn || '').toLocaleLowerCase('id').includes(query))
       )
       .sort((a, b) => a.full_name.localeCompare(b.full_name, 'id'));
   }, [participants, search, selectedClass]);
@@ -103,8 +104,8 @@ export const AdminExamCardsTab: React.FC<AdminExamCardsTabProps> = ({ data }) =>
             type="search"
             value={search}
             onChange={(event) => setSearch(event.target.value)}
-            placeholder="Cari nama atau nomor peserta"
-            aria-label="Cari nama atau nomor peserta untuk kartu"
+            placeholder="Cari nama, no. peserta, atau NISN"
+            aria-label="Cari nama, nomor peserta, atau NISN untuk kartu"
             className="w-full h-10 pl-9 pr-3 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20"
           />
         </label>
@@ -186,15 +187,16 @@ export const AdminExamCardsTab: React.FC<AdminExamCardsTabProps> = ({ data }) =>
                       <p className="exam-card-scan">Scan untuk masuk ujian</p>
                     </div>
                     <div className="exam-card-details">
-                      <div><span>Nama</span><strong>{participant.full_name}</strong></div>
-                      <div><span>Kelas</span><strong>{participant.class_name || '-'}</strong></div>
+                      <div><span>Nama Peserta</span><strong>{participant.full_name}</strong></div>
                       <div><span>No. Peserta</span><strong>{participant.exam_number}</strong></div>
+                      <div><span>NISN</span><strong>{participant.nisn || '-'}</strong></div>
                       <div>
                         <span>Tempat, Tgl Lahir</span>
                         <strong>
                           {[participant.birth_place, participant.birth_date].filter(Boolean).join(', ') || '-'}
                         </strong>
                       </div>
+                      <div><span>Kelas</span><strong>{participant.class_name || '-'}</strong></div>
                     </div>
                   </div>
                   <div className="exam-card-bottom-accent" />

@@ -202,6 +202,7 @@ function participantForClient<T extends Participant | null>(participant: T): T {
   if (!participant) return participant;
   return {
     ...participant,
+    nisn: String(participant.nisn || ''),
     birth_date: isoDateToDDMMYYYY(participant.birth_date),
   } as T;
 }
@@ -532,10 +533,22 @@ const safeImageUrlField = z
     message: 'URL gambar harus berupa alamat http/https atau path relatif yang aman.',
   });
 
+function timingSafeEqualStrings(a: string, b: string): boolean {
+  const encoder = new TextEncoder();
+  const aBytes = encoder.encode(a);
+  const bBytes = encoder.encode(b);
+  const maxLen = Math.max(aBytes.length, bBytes.length);
+  let diff = aBytes.length ^ bBytes.length;
+  for (let i = 0; i < maxLen; i += 1) {
+    diff |= (aBytes[i] ?? 0) ^ (bBytes[i] ?? 0);
+  }
+  return diff === 0;
+}
+
 const studentLoginSchema = z.object({
-  exam_number: z.string().trim().min(1),
-  full_name: z.string().trim().min(1),
-  exam_id: z.string().trim().min(1),
+  exam_number: z.string().trim().min(1, 'Nomor Peserta wajib diisi.'),
+  nisn: z.string().trim().min(1, 'Password (NISN) wajib diisi.'),
+  exam_id: z.string().trim().min(1, 'Pilih mata pelajaran ujian.'),
 });
 
 const startExamSchema = z.object({
@@ -578,6 +591,7 @@ function deduplicateBatchAnswers(answers: BatchAnswerInput[]): BatchAnswerInput[
 
 const participantSchema = z.object({
   exam_number: z.string().trim().min(1),
+  nisn: z.string().trim().default(''),
   full_name: z.string().trim().min(1),
   class_name: z.string().trim().min(1),
   birth_place: z.string().trim().default(''),
@@ -1565,7 +1579,7 @@ export async function onRequest(context: PagesContext): Promise<Response> {
           message: parsed.error.issues[0]?.message || 'Periksa kembali data login Anda.',
         });
       }
-      const { exam_number, full_name, exam_id } = parsed.data;
+      const { exam_number, nisn, exam_id } = parsed.data;
       const loginRateKey = await hashRateLimitIdentifier(
         'student-login',
         `${getClientIp(request)}:${exam_number.toLowerCase()}`,
@@ -1589,7 +1603,6 @@ export async function onRequest(context: PagesContext): Promise<Response> {
             .select('*')
             .eq('is_active', true)
             .ilike('exam_number', escapeLike(exam_number))
-            .ilike('full_name', escapeLike(full_name))
             .maybeSingle()
         ),
         checked(client.from('exams').select('*').eq('id', exam_id).eq('is_active', true).maybeSingle()),
@@ -1599,8 +1612,23 @@ export async function onRequest(context: PagesContext): Promise<Response> {
         return json({
           code: 'NOT_FOUND',
           title: 'Data tidak ditemukan',
-          message: 'No Peserta & Nama tidak cocok atau belum terdaftar di database.',
+          message: 'Nomor Peserta tidak ditemukan atau belum terdaftar di database.',
         }, 404);
+      }
+      const storedNisn = String(participant.nisn || '').trim();
+      if (!storedNisn) {
+        return json({
+          code: 'NISN_NOT_SET',
+          title: 'Password NISN Belum Diatur',
+          message: 'Nomor NISN Anda belum terdaftar di sistem. Silakan hubungi admin/proktor ujian.',
+        }, 403);
+      }
+      if (!timingSafeEqualStrings(storedNisn, nisn.trim())) {
+        return json({
+          code: 'INVALID_PASSWORD',
+          title: 'Password (NISN) Salah',
+          message: 'Password (NISN) tidak cocok dengan data peserta. Periksa kembali NISN pada kartu ujian Anda.',
+        }, 401);
       }
       if (!exam) {
         return json({
@@ -2527,6 +2555,7 @@ export async function onRequest(context: PagesContext): Promise<Response> {
       const schema = z.object({
         participants: z.array(z.object({
           exam_number: z.string().trim().min(1),
+          nisn: z.string().trim().optional().default(''),
           full_name: z.string().trim().min(1),
           class_name: z.string().trim().default('Umum'),
           birth_place: z.string().trim().optional().default(''),
@@ -2550,18 +2579,25 @@ export async function onRequest(context: PagesContext): Promise<Response> {
         });
       }
       const existing = await allRows((from, to) =>
-        client.from('participants').select('exam_number').order('id').range(from, to)
+        client.from('participants').select('exam_number, nisn').order('id').range(from, to)
       );
-      const knownNumbers = new Set(existing.map((participant: any) => participant.exam_number.toLowerCase()));
+      const knownNumbers = new Set(existing.map((participant: any) => String(participant.exam_number || '').toLowerCase()));
+      const knownNisns = new Set(
+        existing
+          .map((participant: any) => String(participant.nisn || '').trim().toLowerCase())
+          .filter(Boolean)
+      );
       const toInsert: Record<string, unknown>[] = [];
       let skipped = 0;
       for (const participant of normalizedItems) {
         const number = participant.exam_number.toLowerCase();
-        if (knownNumbers.has(number)) {
+        const nisnKey = (participant.nisn || '').trim().toLowerCase();
+        if (knownNumbers.has(number) || (nisnKey && knownNisns.has(nisnKey))) {
           skipped++;
           continue;
         }
         knownNumbers.add(number);
+        if (nisnKey) knownNisns.add(nisnKey);
         toInsert.push({
           ...participant,
           is_active: true,

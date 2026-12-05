@@ -185,6 +185,7 @@ async function main() {
       {
         exam_number: participant.exam_number,
         full_name: participant.full_name,
+        nisn: participant.nisn,
         exam_id: manifest.exam.id,
       },
       commonHeaders
@@ -352,6 +353,7 @@ async function main() {
           {
             exam_number: participant.exam_number,
             full_name: participant.full_name,
+            nisn: participant.nisn,
             exam_id: manifest.exam.id,
           },
           commonHeaders

@@ -65,6 +65,7 @@ export interface SubjectQuestionStats {
 export interface Participant {
   id: string;
   exam_number: string;
+  nisn: string;
   full_name: string;
   class_name: string;
   birth_place: string;

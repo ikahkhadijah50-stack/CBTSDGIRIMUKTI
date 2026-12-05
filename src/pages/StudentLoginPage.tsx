@@ -6,9 +6,11 @@ import {
   CalendarClock,
   CheckCircle2,
   Clock,
+  Eye,
+  EyeOff,
+  KeyRound,
   Lock,
   ShieldCheck,
-  User,
   Hash,
   X,
 } from 'lucide-react';
@@ -66,7 +68,8 @@ export const StudentLoginPage: React.FC<StudentLoginPageProps> = ({
   const session2Exams = useMemo(() => filterExamsBySession(sortedExams, 2), [sortedExams]);
 
   const [examNumber, setExamNumber] = useState('');
-  const [fullName, setFullName] = useState('');
+  const [nisn, setNisn] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [selectedSession, setSelectedSession] = useState<ExamSessionNumber>(() =>
     session1Exams.length > 0 ? 1 : session2Exams.length > 0 ? 2 : 1
   );
@@ -131,11 +134,11 @@ export const StudentLoginPage: React.FC<StudentLoginPageProps> = ({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!examNumber.trim() || !fullName.trim() || !activeExamId) {
+    if (!examNumber.trim() || !nisn.trim() || !activeExamId) {
       setErrorModal({
         open: true,
         title: 'Data Belum Lengkap',
-        message: 'Harap isi Nomor Peserta, Nama Peserta, dan pilih mata pelajaran ujian.',
+        message: 'Harap isi Nomor Peserta, Password (NISN), dan pilih mata pelajaran ujian.',
         variant: 'validation',
       });
       return;
@@ -145,7 +148,7 @@ export const StudentLoginPage: React.FC<StudentLoginPageProps> = ({
     try {
       const bootstrap = await studentLogin({
         exam_number: examNumber.trim(),
-        full_name: fullName.trim(),
+        nisn: nisn.trim(),
         exam_id: activeExamId,
       });
       onLoginSuccess(bootstrap);
@@ -359,7 +362,7 @@ export const StudentLoginPage: React.FC<StudentLoginPageProps> = ({
               <li className="flex items-start gap-2.5">
                 <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
                 <span>
-                  Masukkan Nomor Peserta dan Nama Lengkap persis seperti tertera pada kartu ujian.
+                  Masukkan Nomor Peserta dan NISN (sebagai password) persis seperti tertera pada kartu ujian.
                 </span>
               </li>
               <li className="flex items-start gap-2.5">
@@ -421,23 +424,32 @@ export const StudentLoginPage: React.FC<StudentLoginPageProps> = ({
 
               <div className="space-y-1.5">
                 <label
-                  htmlFor="full_name"
+                  htmlFor="nisn_password"
                   className="block text-sm font-medium text-slate-700 dark:text-slate-300"
                 >
-                  Nama Lengkap Peserta
+                  Password (NISN)
                 </label>
                 <div className="relative">
-                  <User className="w-4 h-4 text-slate-400 dark:text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <KeyRound className="w-4 h-4 text-slate-400 dark:text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                   <input
-                    id="full_name"
-                    name="full_name"
-                    type="text"
+                    id="nisn_password"
+                    name="nisn"
+                    type={showPassword ? 'text' : 'password'}
+                    inputMode="numeric"
                     autoComplete="off"
-                    placeholder="Masukkan nama sesuai kartu ujian"
-                    value={fullName}
-                    onChange={(e) => setFullName(e.target.value)}
-                    className="w-full h-11 pl-10 pr-4 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400 text-sm focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 transition-colors"
+                    placeholder="Masukkan Nomor NISN"
+                    value={nisn}
+                    onChange={(e) => setNisn(e.target.value)}
+                    className="w-full h-11 pl-10 pr-11 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400 font-mono text-sm focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 transition-colors"
                   />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((prev) => !prev)}
+                    aria-label={showPassword ? 'Sembunyikan NISN' : 'Tampilkan NISN'}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 transition-colors cursor-pointer"
+                  >
+                    {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
                 </div>
               </div>
 

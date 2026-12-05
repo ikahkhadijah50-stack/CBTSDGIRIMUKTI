@@ -588,6 +588,7 @@ export function isoDateToDDMMYYYY(value?: string | Date | null): string {
 
 export interface ParsedParticipantRow {
   exam_number: string;
+  nisn: string;
   full_name: string;
   class_name: string;
   birth_place: string;
@@ -606,6 +607,7 @@ export function parseParticipantImportRows(
   const valid: ParsedParticipantRow[] = [];
   const errors: { rowNumber: number; reason: string }[] = [];
   const seen = new Set<string>();
+  const seenNisn = new Set<string>();
   let skippedDuplicates = 0;
 
   rows.forEach((row, index) => {
@@ -626,7 +628,14 @@ export function parseParticipantImportRows(
       normalizedStr['no. peserta'] ||
       normalizedStr['no_peserta'] ||
       normalizedStr['exam_number'] ||
+      '';
+    const nisn =
       normalizedStr['nisn'] ||
+      normalizedStr['nomor nisn'] ||
+      normalizedStr['no. nisn'] ||
+      normalizedStr['no nisn'] ||
+      normalizedStr['password'] ||
+      normalizedStr['password (nisn)'] ||
       '';
     const fullName =
       normalizedStr['nama peserta'] ||
@@ -685,14 +694,14 @@ export function parseParticipantImportRows(
       typeof rawBirthDate === 'number' ||
       rawBirthDate instanceof Date ||
       String(rawBirthDate ?? '').trim() !== '';
-    if (!examNumber && !fullName && !birthPlace && !hasRawDate) {
+    if (!examNumber && !nisn && !fullName && !birthPlace && !hasRawDate) {
       return;
     }
 
-    if (!examNumber || !fullName) {
+    if (!examNumber || !nisn || !fullName) {
       errors.push({
         rowNumber: excelRowNum,
-        reason: 'Nomor Peserta dan Nama Peserta wajib diisi.',
+        reason: 'Nomor Peserta, NISN, dan Nama Peserta wajib diisi.',
       });
       return;
     }
@@ -711,14 +720,17 @@ export function parseParticipantImportRows(
     }
 
     const dedupKey = examNumber.toLowerCase();
-    if (seen.has(dedupKey)) {
+    const nisnKey = nisn.toLowerCase();
+    if (seen.has(dedupKey) || seenNisn.has(nisnKey)) {
       skippedDuplicates += 1;
       return;
     }
     seen.add(dedupKey);
+    seenNisn.add(nisnKey);
 
     valid.push({
       exam_number: examNumber,
+      nisn,
       full_name: fullName,
       class_name: className || 'Umum',
       birth_place: birthPlace,

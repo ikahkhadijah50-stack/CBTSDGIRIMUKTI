@@ -257,7 +257,7 @@ html.dark ::-webkit-scrollbar-thumb:hover {
   color: #141046;
   border: 1px dashed #5b6b94;
   border-radius: 3mm;
-  padding: 9mm 6mm 8mm;
+  padding: 7.5mm 6mm 7mm;
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
@@ -354,8 +354,8 @@ html.dark ::-webkit-scrollbar-thumb:hover {
   display: flex;
   align-items: center;
   gap: 6mm;
-  padding-top: 3mm;
-  padding-bottom: 3mm;
+  padding-top: 2mm;
+  padding-bottom: 2mm;
 }
 
 .exam-card-qr-column {
@@ -386,7 +386,7 @@ html.dark ::-webkit-scrollbar-thumb:hover {
   flex: 1;
   min-width: 0;
   display: grid;
-  gap: 2.4mm;
+  gap: 1.4mm;
 }
 
 .exam-card-details div {
@@ -394,7 +394,7 @@ html.dark ::-webkit-scrollbar-thumb:hover {
   grid-template-columns: 32mm 1fr;
   gap: 2mm;
   align-items: baseline;
-  font-size: 8.5pt;
+  font-size: 8pt;
 }
 
 .exam-card-details span::after {
@@ -406,9 +406,9 @@ html.dark ::-webkit-scrollbar-thumb:hover {
 .exam-card-details strong {
   position: relative;
   overflow-wrap: anywhere;
-  font-size: 8pt;
+  font-size: 7.8pt;
   font-weight: 600;
-  padding-bottom: 0.8mm;
+  padding-bottom: 0.5mm;
   border-bottom: 0.3mm dotted #3d4973;
   white-space: nowrap;
 }

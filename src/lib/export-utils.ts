@@ -15,6 +15,7 @@ export function buildParticipantTemplateWorkbook(): XLSX.WorkBook {
   const rows = [
     {
       'Nomor Peserta': '2026-007',
+      NISN: '0114829101',
       'Nama Peserta': 'Salma Azzahra',
       Kelas: 'IX-A',
       'Tempat Lahir': 'Jakarta',
@@ -22,6 +23,7 @@ export function buildParticipantTemplateWorkbook(): XLSX.WorkBook {
     },
     {
       'Nomor Peserta': '2026-008',
+      NISN: '0117392045',
       'Nama Peserta': 'Hasan Basri',
       Kelas: 'IX-B',
       'Tempat Lahir': 'Bandung',
@@ -31,13 +33,14 @@ export function buildParticipantTemplateWorkbook(): XLSX.WorkBook {
   const worksheet = XLSX.utils.json_to_sheet(rows);
   worksheet['!cols'] = [
     { wch: 18 }, // Nomor Peserta
+    { wch: 16 }, // NISN
     { wch: 28 }, // Nama Peserta
     { wch: 14 }, // Kelas
     { wch: 20 }, // Tempat Lahir
     { wch: 22 }, // Tanggal Lahir
   ];
-  // Force text format '@' on Tanggal Lahir cells so Excel preserves dd/mm/yyyy literally
-  for (const addr of ['E1', 'E2', 'E3']) {
+  // Force text format '@' on NISN (col B) and Tanggal Lahir (col F) so Excel preserves leading zeros & dd/mm/yyyy
+  for (const addr of ['B1', 'B2', 'B3', 'F1', 'F2', 'F3']) {
     if (worksheet[addr]) {
       worksheet[addr].z = '@';
     }
@@ -45,6 +48,11 @@ export function buildParticipantTemplateWorkbook(): XLSX.WorkBook {
 
   const guideRows = [
     { Kolom: 'Nomor Peserta', Keterangan: 'Nomor unik kartu peserta ujian (wajib diisi).' },
+    {
+      Kolom: 'NISN',
+      Keterangan:
+        'Nomor Induk Siswa Nasional peserta (wajib diisi, digunakan sebagai password login peserta ujian; simpan sebagai teks agar angka 0 di depan tidak hilang).',
+    },
     { Kolom: 'Nama Peserta', Keterangan: 'Nama lengkap peserta sesuai kartu ujian (wajib diisi).' },
     { Kolom: 'Kelas', Keterangan: 'Kelas atau rombongan belajar peserta (contoh: IX-A). Default: Umum.' },
     { Kolom: 'Tempat Lahir', Keterangan: 'Nama kota/kabupaten tempat lahir peserta (contoh: Jakarta).' },
@@ -54,7 +62,7 @@ export function buildParticipantTemplateWorkbook(): XLSX.WorkBook {
     },
   ];
   const wsGuide = XLSX.utils.json_to_sheet(guideRows);
-  wsGuide['!cols'] = [{ wch: 20 }, { wch: 76 }];
+  wsGuide['!cols'] = [{ wch: 20 }, { wch: 88 }];
 
   const workbook = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(workbook, worksheet, 'Template Peserta');

@@ -158,10 +158,11 @@ test('normalizeBirthDateToDDMMYYYY handles dd/mm/yyyy, separators, ISO, Excel se
   assert.equal(formatBirthInfo('', ''), '-');
 });
 
-test('parseParticipantImportRows normalizes birth place, dd/mm/yyyy dates, Excel serials, TTL fallback, and flags invalid dates', () => {
+test('parseParticipantImportRows normalizes NISN, birth place, dd/mm/yyyy dates, Excel serials, TTL fallback, and flags invalid/missing rows', () => {
   const rows = [
     {
       'Nomor Peserta': '2026-101',
+      NISN: '0114829101',
       'Nama Peserta': 'Siti Aminah',
       Kelas: 'IX-A',
       'Tempat Lahir': 'Jakarta',
@@ -169,13 +170,23 @@ test('parseParticipantImportRows normalizes birth place, dd/mm/yyyy dates, Excel
     },
     {
       'Nomor Peserta': '2026-101',
+      NISN: '0114829101',
       'Nama Peserta': 'Siti Duplicate',
       Kelas: 'IX-A',
       'Tempat Lahir': 'Jakarta',
       'Tanggal Lahir': '14/05/2011',
     },
     {
+      'Nomor Peserta': '2026-109',
+      NISN: '0114829101',
+      'Nama Peserta': 'Duplicate NISN',
+      Kelas: 'IX-A',
+      'Tempat Lahir': 'Jakarta',
+      'Tanggal Lahir': '14/05/2011',
+    },
+    {
       exam_number: '2026-102',
+      'Nomor NISN': '0117392045',
       full_name: 'Budi Santoso',
       class_name: 'IX-B',
       birth_place: 'Surabaya',
@@ -183,26 +194,30 @@ test('parseParticipantImportRows normalizes birth place, dd/mm/yyyy dates, Excel
     },
     {
       'Nomor Peserta': '2026-103',
+      NISN: '0129988776',
       'Nama Peserta': 'Rina Kartika',
       Kelas: 'VIII-A',
       TTL: 'Bandung, 2-9-2012',
     },
     {
       'Nomor Peserta': '2026-104',
+      NISN: '0129988777',
       'Nama Peserta': 'Invalid Tanggal',
       Kelas: 'VIII-B',
       'Tempat Lahir': 'Medan',
       'Tanggal Lahir': '31/02/2011',
     },
-    { 'Nomor Peserta': '', 'Nama Peserta': 'Tanpa Nomor' },
+    { 'Nomor Peserta': '', NISN: '0129988778', 'Nama Peserta': 'Tanpa Nomor' },
+    { 'Nomor Peserta': '2026-105', NISN: '', 'Nama Peserta': 'Tanpa NISN' },
   ];
 
   const { valid, errors, skippedDuplicates } = parseParticipantImportRows(rows);
   assert.equal(valid.length, 3);
-  assert.equal(skippedDuplicates, 1);
-  assert.equal(errors.length, 2);
+  assert.equal(skippedDuplicates, 2);
+  assert.equal(errors.length, 3);
   assert.deepEqual(valid[0], {
     exam_number: '2026-101',
+    nisn: '0114829101',
     full_name: 'Siti Aminah',
     class_name: 'IX-A',
     birth_place: 'Jakarta',
@@ -210,6 +225,7 @@ test('parseParticipantImportRows normalizes birth place, dd/mm/yyyy dates, Excel
   });
   assert.deepEqual(valid[1], {
     exam_number: '2026-102',
+    nisn: '0117392045',
     full_name: 'Budi Santoso',
     class_name: 'IX-B',
     birth_place: 'Surabaya',
@@ -217,26 +233,31 @@ test('parseParticipantImportRows normalizes birth place, dd/mm/yyyy dates, Excel
   });
   assert.deepEqual(valid[2], {
     exam_number: '2026-103',
+    nisn: '0129988776',
     full_name: 'Rina Kartika',
     class_name: 'VIII-A',
     birth_place: 'Bandung',
     birth_date: '02/09/2012',
   });
-  assert.equal(errors[0].rowNumber, 6);
-  assert.equal(errors[1].rowNumber, 7);
+  assert.equal(errors[0].rowNumber, 7);
+  assert.equal(errors[1].rowNumber, 8);
+  assert.equal(errors[2].rowNumber, 9);
 });
 
-test('buildParticipantTemplateWorkbook generates Template Peserta with Tempat Lahir, Tanggal Lahir dd/mm/yyyy, and guide sheet', () => {
+test('buildParticipantTemplateWorkbook generates Template Peserta with NISN, Tempat Lahir, Tanggal Lahir dd/mm/yyyy, and guide sheet', () => {
   const wb = buildParticipantTemplateWorkbook();
   assert.deepEqual(wb.SheetNames, ['Template Peserta', 'Petunjuk Pengisian']);
   const rows = XLSX.utils.sheet_to_json<Record<string, unknown>>(wb.Sheets['Template Peserta']);
   assert.equal(rows.length, 2);
+  assert.equal(rows[0]['NISN'], '0114829101');
   assert.equal(rows[0]['Tempat Lahir'], 'Jakarta');
   assert.equal(rows[0]['Tanggal Lahir'], '14/05/2011');
-  assert.equal(wb.Sheets['Template Peserta']['E2'].z, '@');
+  assert.equal(wb.Sheets['Template Peserta']['B2'].z, '@');
+  assert.equal(wb.Sheets['Template Peserta']['F2'].z, '@');
   const parsed = parseParticipantImportRows(rows);
   assert.equal(parsed.errors.length, 0);
   assert.equal(parsed.valid.length, 2);
+  assert.equal(parsed.valid[0].nisn, '0114829101');
 });
 
 test('parseMathSegments extracts inline and block KaTeX expressions cleanly', () => {

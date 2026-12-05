@@ -140,6 +140,12 @@ export const StudentDashboardPage: React.FC<StudentDashboardPageProps> = ({
                   </dd>
                 </div>
                 <div className="py-3 flex items-center justify-between gap-4">
+                  <dt className="text-slate-500 dark:text-slate-400">NISN</dt>
+                  <dd className="font-mono tabular-nums font-semibold text-slate-900 dark:text-slate-50 text-right">
+                    {participant.nisn || '-'}
+                  </dd>
+                </div>
+                <div className="py-3 flex items-center justify-between gap-4">
                   <dt className="text-slate-500 dark:text-slate-400">Kelas / Rombel</dt>
                   <dd className="font-medium text-slate-900 dark:text-slate-100 text-right">
                     {participant.class_name}

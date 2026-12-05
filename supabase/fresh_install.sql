@@ -72,6 +72,7 @@ CREATE TABLE IF NOT EXISTS public.exams (
 CREATE TABLE IF NOT EXISTS public.participants (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   exam_number TEXT NOT NULL UNIQUE,
+  nisn TEXT NOT NULL DEFAULT '',
   full_name TEXT NOT NULL,
   class_name TEXT NOT NULL DEFAULT 'Umum',
   birth_place TEXT NOT NULL DEFAULT '',
@@ -219,6 +220,13 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_questions_subject_number
 
 CREATE UNIQUE INDEX IF NOT EXISTS idx_participants_exam_number_lower
   ON public.participants (LOWER(exam_number));
+
+CREATE INDEX IF NOT EXISTS idx_participants_nisn
+  ON public.participants (nisn);
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_participants_nisn_unique
+  ON public.participants (LOWER(nisn))
+  WHERE NULLIF(BTRIM(nisn), '') IS NOT NULL;
 
 CREATE INDEX IF NOT EXISTS idx_sessions_exam_participant
   ON public.exam_sessions (exam_id, participant_id);

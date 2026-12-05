@@ -87,7 +87,7 @@ export async function fetchPublicBootstrap(): Promise<{
 
 export async function studentLogin(payload: {
   exam_number: string;
-  full_name: string;
+  nisn: string;
   exam_id: string;
 }): Promise<StudentDashboardData> {
   const res = await fetch('/api/student/login', {
@@ -468,6 +468,7 @@ export async function deleteParticipant(id: string): Promise<void> {
 export async function bulkImportParticipants(
   participants: {
     exam_number: string;
+    nisn: string;
     full_name: string;
     class_name: string;
     birth_place?: string;

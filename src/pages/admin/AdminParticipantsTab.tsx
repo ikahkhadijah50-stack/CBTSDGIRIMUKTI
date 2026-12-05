@@ -42,6 +42,7 @@ export const AdminParticipantsTab: React.FC<AdminParticipantsTabProps> = ({
   const [editingId, setEditingId] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [examNumber, setExamNumber] = useState('');
+  const [nisn, setNisn] = useState('');
   const [fullName, setFullName] = useState('');
   const [className, setClassName] = useState('IX-A');
   const [birthPlace, setBirthPlace] = useState('');
@@ -69,6 +70,7 @@ export const AdminParticipantsTab: React.FC<AdminParticipantsTabProps> = ({
         (selectedClass === 'all' || p.class_name === selectedClass) &&
         (!q ||
           p.exam_number.toLowerCase().includes(q) ||
+          (p.nisn || '').toLowerCase().includes(q) ||
           p.full_name.toLowerCase().includes(q) ||
           p.class_name.toLowerCase().includes(q) ||
           (p.birth_place || '').toLowerCase().includes(q) ||
@@ -109,6 +111,7 @@ export const AdminParticipantsTab: React.FC<AdminParticipantsTabProps> = ({
   const resetForm = () => {
     setEditingId(null);
     setExamNumber('');
+    setNisn('');
     setFullName('');
     setClassName('IX-A');
     setBirthPlace('');
@@ -120,6 +123,7 @@ export const AdminParticipantsTab: React.FC<AdminParticipantsTabProps> = ({
     setFeedback(null);
     setEditingId(p.id);
     setExamNumber(p.exam_number);
+    setNisn(p.nisn || '');
     setFullName(p.full_name);
     setClassName(p.class_name);
     setBirthPlace(p.birth_place || '');
@@ -129,8 +133,8 @@ export const AdminParticipantsTab: React.FC<AdminParticipantsTabProps> = ({
 
   const handleSaveSingle = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!examNumber.trim() || !fullName.trim()) {
-      setFeedback({ type: 'err', text: 'Nomor Peserta dan Nama Lengkap wajib diisi.' });
+    if (!examNumber.trim() || !nisn.trim() || !fullName.trim()) {
+      setFeedback({ type: 'err', text: 'Nomor Peserta, NISN, dan Nama Lengkap wajib diisi.' });
       return;
     }
     if (!birthPlace.trim()) {
@@ -151,6 +155,7 @@ export const AdminParticipantsTab: React.FC<AdminParticipantsTabProps> = ({
     try {
       const payload = {
         exam_number: examNumber.trim(),
+        nisn: nisn.trim(),
         full_name: fullName.trim(),
         class_name: className.trim() || 'Umum',
         birth_place: birthPlace.trim(),
@@ -199,7 +204,7 @@ export const AdminParticipantsTab: React.FC<AdminParticipantsTabProps> = ({
           text:
             errors.length > 0
               ? `Semua baris gagal divalidasi (${errors.length} baris bermasalah).`
-              : 'Tidak ditemukan baris peserta yang valid. Pastikan kolom "Nomor Peserta", "Nama Peserta", "Tempat Lahir", dan "Tanggal Lahir" (dd/mm/yyyy) tersedia.',
+              : 'Tidak ditemukan baris peserta yang valid. Pastikan kolom "Nomor Peserta", "NISN", "Nama Peserta", "Tempat Lahir", dan "Tanggal Lahir" (dd/mm/yyyy) tersedia.',
           details: errors.slice(0, 6).map((item) => `Baris ${item.rowNumber}: ${item.reason}`),
         });
         return;
@@ -279,8 +284,8 @@ export const AdminParticipantsTab: React.FC<AdminParticipantsTabProps> = ({
         onSubmit={handleSaveSingle}
         className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-4"
       >
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-4">
-          <div className="md:col-span-2">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-4">
+          <div className="lg:col-span-2">
             <label
               htmlFor="p-number"
               className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5"
@@ -297,7 +302,25 @@ export const AdminParticipantsTab: React.FC<AdminParticipantsTabProps> = ({
             />
           </div>
 
-          <div className="md:col-span-3">
+          <div className="lg:col-span-2">
+            <label
+              htmlFor="p-nisn"
+              className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5"
+            >
+              NISN (Password Login)
+            </label>
+            <input
+              id="p-nisn"
+              type="text"
+              inputMode="numeric"
+              placeholder="0114829101"
+              value={nisn}
+              onChange={(e) => setNisn(e.target.value)}
+              className="w-full h-10 px-3 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-sm font-mono tabular-nums text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20"
+            />
+          </div>
+
+          <div className="lg:col-span-2">
             <label
               htmlFor="p-name"
               className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5"
@@ -314,7 +337,7 @@ export const AdminParticipantsTab: React.FC<AdminParticipantsTabProps> = ({
             />
           </div>
 
-          <div className="md:col-span-2">
+          <div className="lg:col-span-2">
             <label
               htmlFor="p-class"
               className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5"
@@ -331,7 +354,7 @@ export const AdminParticipantsTab: React.FC<AdminParticipantsTabProps> = ({
             />
           </div>
 
-          <div className="md:col-span-2">
+          <div className="lg:col-span-2">
             <label
               htmlFor="p-birth-place"
               className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5"
@@ -348,7 +371,7 @@ export const AdminParticipantsTab: React.FC<AdminParticipantsTabProps> = ({
             />
           </div>
 
-          <div className="md:col-span-3">
+          <div className="lg:col-span-2">
             <label
               htmlFor="p-birth-date"
               className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5"
@@ -431,8 +454,8 @@ export const AdminParticipantsTab: React.FC<AdminParticipantsTabProps> = ({
               <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="search"
-                aria-label="Cari peserta berdasarkan nomor, nama, atau tempat lahir"
-                placeholder="Cari nomor, nama, kelas, atau kota lahir..."
+                aria-label="Cari peserta berdasarkan nomor, NISN, nama, atau tempat lahir"
+                placeholder="Cari nomor, NISN, nama, kelas, atau kota lahir..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 className="w-full h-10 pl-9 pr-3 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20"
@@ -463,6 +486,7 @@ export const AdminParticipantsTab: React.FC<AdminParticipantsTabProps> = ({
             <thead>
               <tr className="border-b border-slate-200 dark:border-slate-800 text-xs font-medium text-slate-500 dark:text-slate-400 bg-slate-50/80 dark:bg-slate-800/40">
                 <th className="py-3 px-4">No. Peserta</th>
+                <th className="py-3 px-4">NISN</th>
                 <th className="py-3 px-4">Nama Lengkap</th>
                 <th className="py-3 px-4">Kelas / Rombel</th>
                 <th className="py-3 px-4">Tempat &amp; Tanggal Lahir</th>
@@ -474,7 +498,7 @@ export const AdminParticipantsTab: React.FC<AdminParticipantsTabProps> = ({
               {filtered.length === 0 ? (
                 <tr>
                   <td
-                    colSpan={6}
+                    colSpan={7}
                     className="py-12 text-center text-sm text-slate-500 dark:text-slate-400"
                   >
                     Tidak ada peserta yang sesuai dengan pencarian.
@@ -495,6 +519,9 @@ export const AdminParticipantsTab: React.FC<AdminParticipantsTabProps> = ({
                     >
                       <td className="py-3 px-4 font-mono tabular-nums text-xs font-semibold text-slate-900 dark:text-slate-100 whitespace-nowrap">
                         {p.exam_number}
+                      </td>
+                      <td className="py-3 px-4 font-mono tabular-nums text-xs text-slate-700 dark:text-slate-300 whitespace-nowrap">
+                        {p.nisn || '-'}
                       </td>
                       <td className="py-3 px-4 font-medium text-slate-900 dark:text-slate-100">
                         {p.full_name}
