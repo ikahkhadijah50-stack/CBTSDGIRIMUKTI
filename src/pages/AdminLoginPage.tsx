@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { AlertCircle, ArrowLeft, Eye, EyeOff, KeyRound, ShieldCheck } from 'lucide-react';
 import { adminLogin } from '../lib/api';
 import { NightSkyBackdrop } from '../components/NightSkyBackdrop';
@@ -6,12 +6,14 @@ import { GlobalFooter } from '../components/GlobalFooter';
 
 interface AdminLoginPageProps {
   schoolName: string;
+  logoUrl?: string;
   onSuccess: () => void;
   onBackToStudent: () => void;
 }
 
 export const AdminLoginPage: React.FC<AdminLoginPageProps> = ({
   schoolName,
+  logoUrl,
   onSuccess,
   onBackToStudent,
 }) => {
@@ -19,6 +21,11 @@ export const AdminLoginPage: React.FC<AdminLoginPageProps> = ({
   const [showPin, setShowPin] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [logoFailed, setLogoFailed] = useState(false);
+
+  useEffect(() => {
+    setLogoFailed(false);
+  }, [logoUrl]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -73,9 +80,19 @@ export const AdminLoginPage: React.FC<AdminLoginPageProps> = ({
             <div className="absolute inset-0 nightsky-stars-far opacity-75 pointer-events-none" aria-hidden="true" />
 
             <div className="relative z-10 space-y-4">
-              <div className="w-11 h-11 rounded-xl bg-white/12 border border-[#AEC6E5]/30 flex items-center justify-center text-[#EBB2C3]">
-                <ShieldCheck className="w-5 h-5" />
-              </div>
+              {logoUrl && !logoFailed ? (
+                <img
+                  src={logoUrl}
+                  alt={`Logo ${schoolName}`}
+                  referrerPolicy="no-referrer"
+                  onError={() => setLogoFailed(true)}
+                  className="w-16 h-16 rounded-xl object-cover border border-[#AEC6E5]/40 bg-white dark:bg-slate-900 shadow-xs shrink-0"
+                />
+              ) : (
+                <div className="w-16 h-16 rounded-xl bg-white/12 border border-[#AEC6E5]/30 flex items-center justify-center text-[#EBB2C3] shrink-0">
+                  <ShieldCheck className="w-7 h-7" />
+                </div>
+              )}
               <div className="space-y-1.5">
                 <p className="text-xs font-semibold text-[#C08CE2]">Akses Terbatas</p>
                 <h2 className="text-xl font-bold tracking-tight leading-snug text-balance text-white">

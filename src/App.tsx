@@ -167,6 +167,7 @@ export default function App() {
     page = (
       <AdminLoginPage
         schoolName={institution.school_name}
+        logoUrl={institution.logo_url}
         onSuccess={() => navigate('admin_dashboard', '/admin/dashboard')}
         onBackToStudent={() => {
           void refreshBootstrap();
