@@ -43,7 +43,7 @@ export default function App() {
 
   const [institution, setInstitution] = useState<InstitutionSettings>({
     id: '00000000-0000-4000-8000-000000000001',
-    school_name: 'SDN Bangbayang I Kecamatan Lemahsugih',
+    school_name: 'SDN Girimukti Kecamatan Malausma',
     logo_url: '',
     academic_year: '2026/2027',
     exam_event_name: 'Sistem Ujian Berbasis Komputer',

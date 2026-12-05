@@ -4,8 +4,7 @@ import { ArrowRight, GraduationCap, School, ShieldCheck } from 'lucide-react';
 import { GlobalFooter } from '../components/GlobalFooter';
 import type { InstitutionSettings } from '../types/cbt';
 
-const WELCOME_BACKGROUND_URL =
-  'https://ezijepmtcamjrjihxxwb.supabase.co/storage/v1/object/public/cbt-assets/images/background.webp';
+const WELCOME_BACKGROUND_URL = '/assets/aistudio/image_91a57bdc.png';
 
 interface WelcomePageProps {
   institution: InstitutionSettings;
@@ -72,7 +71,7 @@ export const WelcomePage: React.FC<WelcomePageProps> = ({
               {institution.logo_url && !logoFailed ? (
                 <img
                   src={institution.logo_url}
-                  alt="Logo SDN Bangbayang I"
+                  alt="Logo SDN Girimukti"
                   referrerPolicy="no-referrer"
                   onError={() => setLogoFailed(true)}
                   className="w-full h-full object-cover"
@@ -84,10 +83,10 @@ export const WelcomePage: React.FC<WelcomePageProps> = ({
 
             <div className="min-w-0 drop-shadow-[0_1px_10px_rgba(0,0,0,0.75)]">
               <p className="text-sm sm:text-base font-bold tracking-wide text-white leading-tight truncate">
-                UJIAN CBT SDN BANGBAYANG I
+                UJIAN CBT SDN GIRIMUKTI
               </p>
               <p className="text-[11px] sm:text-xs font-medium tracking-[0.18em] text-[#CBD8E8] uppercase mt-0.5 truncate">
-                KECAMATAN LEMAHSUGIH
+                KECAMATAN MALAUSMA
               </p>
             </div>
           </div>
@@ -129,12 +128,12 @@ export const WelcomePage: React.FC<WelcomePageProps> = ({
                   UJIAN BERBASIS KOMPUTER
                 </span>
                 <span className="block mt-2 text-3xl sm:text-5xl lg:text-[3.5rem] font-extrabold text-white drop-shadow-[0_4px_24px_rgba(28,29,171,0.55)]">
-                  SDN BANGBAYANG I
+                  SDN GIRIMUKTI
                 </span>
               </h1>
 
               <p className="text-sm sm:text-base lg:text-lg font-semibold tracking-[0.24em] text-[#E8EFF8] uppercase pt-1 drop-shadow-[0_2px_12px_rgba(0,0,0,0.75)]">
-                KECAMATAN LEMAHSUGIH
+                KECAMATAN MALAUSMA
               </p>
             </div>
 
@@ -145,7 +144,7 @@ export const WelcomePage: React.FC<WelcomePageProps> = ({
 
             {/* Concise Welcome Description */}
             <p className="max-w-xl mx-auto text-sm sm:text-base text-white/90 leading-relaxed drop-shadow-[0_1px_10px_rgba(0,0,0,0.75)]">
-              Selamat datang di sistem ujian berbasis komputer SDN Bangbayang I. Silakan pilih
+              Selamat datang di sistem ujian berbasis komputer SDN Girimukti. Silakan pilih
               akses masuk sesuai dengan peran Anda untuk memulai.
             </p>
           </motion.div>

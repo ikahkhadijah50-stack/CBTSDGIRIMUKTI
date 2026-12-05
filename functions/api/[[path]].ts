@@ -145,13 +145,15 @@ type InstitutionRow = InstitutionSettings & {
   session_2_token_updated_at?: string | null;
 };
 
-const DEFAULT_SCHOOL_NAME = 'SDN Bangbayang I Kecamatan Lemahsugih';
+const DEFAULT_SCHOOL_NAME = 'SDN Girimukti Kecamatan Malausma';
 const DEFAULT_ACADEMIC_YEAR = '2026/2027';
 const LEGACY_PLACEHOLDER_SCHOOL_NAMES = new Set([
   'cbt',
   'madrasah cbt',
   'cbt sekolah / madrasah',
   'mtsn 1 model nusantara',
+  'sdn bangbayang i kecamatan lemahsugih',
+  'sdn bangbayang i',
 ]);
 
 async function getInstitution(client: ReturnType<typeof getSupabase>): Promise<InstitutionRow> {
