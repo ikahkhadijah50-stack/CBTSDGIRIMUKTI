@@ -3,7 +3,7 @@ export const APP_CONFIG = {
   appName: 'UJIAN CBT SDN GIRIMUKTI',
   subdistrict: 'Kecamatan Malausma',
   systemTitle: 'Sistem Ujian Berbasis Komputer',
-  developerName: 'RASHUTA COMPUTER',
+  developerName: 'AYDIN_17',
   developerTagline: 'Technology • Education • Innovation',
   copyrightNote: 'Designed & Developed with dedication for Education.',
 } as const;

@@ -39,7 +39,7 @@ export const GlobalFooter: React.FC<GlobalFooterProps> = ({ variant = 'full' }) 
           </div>
           <div className="min-w-0">
             <p className="text-[13px] font-extrabold tracking-wide text-white drop-shadow-[0_0_12px_rgba(56,189,248,0.42)] leading-tight">
-              RASHUTA <span className="text-[#38BDF8]">COMPUTER</span>
+              AYDIN_ <span className="text-[#38BDF8]">17</span>
             </p>
             <p className="text-[10.5px] leading-snug tracking-wide text-[#94A3B8] mt-0.5">
               {APP_CONFIG.developerTagline}
@@ -67,7 +67,7 @@ export const GlobalFooter: React.FC<GlobalFooterProps> = ({ variant = 'full' }) 
               </div>
               <div className="min-w-0">
                 <p className="text-base sm:text-lg font-extrabold tracking-wider text-white drop-shadow-[0_0_14px_rgba(56,189,248,0.42)] leading-tight">
-                  RASHUTA <span className="text-[#38BDF8]">COMPUTER</span>
+                  AYDIN_ <span className="text-[#38BDF8]">17</span>
                 </p>
                 <p className="text-[11px] font-medium tracking-[0.14em] text-[#94A3B8] mt-0.5">
                   {APP_CONFIG.developerTagline}
