@@ -217,3 +217,66 @@ export interface SessionEssayReviewData {
   total_weight: number;
   items: EssayGradingItem[];
 }
+
+export type ExamQuestionAnalysisStatus =
+  | 'correct'
+  | 'wrong'
+  | 'unanswered'
+  | 'graded'
+  | 'ungraded';
+
+export interface ExamAnalysisSnapshotInfo {
+  has_question_snapshot: boolean;
+  stored_total_questions: number;
+  loaded_questions_count: number;
+  question_count_mismatch: boolean;
+  missing_session_question_ids_count: number;
+}
+
+export interface ExamAnalysisQuestionItem {
+  question_id: string;
+  question_number: number;
+  question_type: QuestionType;
+  question_text: string;
+  image_url: string;
+  option_a: string;
+  option_b: string;
+  option_c: string;
+  option_d: string;
+  option_a_image: string;
+  option_b_image: string;
+  option_c_image: string;
+  option_d_image: string;
+  correct_answer: OptionKey | null;
+  essay_reference_answer: string;
+  score_weight: number;
+  selected_option: OptionKey | null;
+  answer_text: string;
+  essay_score: number | null;
+  essay_feedback: string;
+  graded_at: string | null;
+  is_answered: boolean;
+  status: ExamQuestionAnalysisStatus;
+}
+
+export interface StudentExamAnalysisData {
+  session_id: string;
+  institution: InstitutionSettings;
+  exam: Pick<
+    Exam,
+    | 'id'
+    | 'mata_pelajaran_id'
+    | 'title'
+    | 'subject_name'
+    | 'subject_code'
+    | 'class_name'
+    | 'exam_date'
+    | 'duration_minutes'
+    | 'session_number'
+  >;
+  participant: Participant;
+  result: ExamResult;
+  kkm_score: number;
+  snapshot_info: ExamAnalysisSnapshotInfo;
+  items: ExamAnalysisQuestionItem[];
+}

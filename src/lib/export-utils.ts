@@ -4,12 +4,16 @@ import autoTable from 'jspdf-autotable';
 import type {
   EssayGradingStatus,
   Exam,
+  ExamAnalysisQuestionItem,
   ExamResult,
   InstitutionSettings,
+  OptionKey,
   Participant,
   Question,
+  StudentExamAnalysisData,
   Subject,
 } from '../types/cbt';
+import { resolveAnalysisScoreStatus } from '../utils/exam-analysis';
 
 export function buildParticipantTemplateWorkbook(): XLSX.WorkBook {
   const rows = [
@@ -260,6 +264,7 @@ export function exportQuestionsToExcel(
 function isAllowedPdfImageSrc(src: string): boolean {
   const trimmed = src.trim();
   if (!trimmed) return false;
+  if (/^data:image\/(?:png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$/i.test(trimmed)) return true;
   if (trimmed.startsWith('/') && !trimmed.startsWith('//')) return true;
   try {
     const parsed = new URL(trimmed);
@@ -768,3 +773,530 @@ export function exportStudentReceiptPDF(params: {
 
   doc.save(`bukti-ujian-${participant.exam_number}.pdf`);
 }
+
+function sanitizePdfText(value: string): string {
+  return value
+    .replace(/\r\n/g, '\n')
+    .replace(/\$\$?/g, '')
+    .replace(/\\frac\{([^{}]*)\}\{([^{}]*)\}/g, '($1/$2)')
+    .replace(/\\sqrt\{([^{}]*)\}/g, 'akar($1)')
+    .replace(/\\(?:text|mathrm|mathbf|left|right)\{?([^{}]*)\}?/g, '$1')
+    .replace(/\\times/g, 'x')
+    .replace(/\\div/g, ':')
+    .replace(/\\pm/g, '+/-')
+    .replace(/\\cdot/g, '.')
+    .replace(/\\leq?/g, '<=')
+    .replace(/\\geq?/g, '>=')
+    .replace(/\\neq/g, '!=')
+    .replace(/\\rightarrow|\\to/g, '->')
+    .replace(/[√]/g, 'akar ')
+    .replace(/[≤]/g, '<=')
+    .replace(/[≥]/g, '>=')
+    .replace(/[≠]/g, '!=')
+    .replace(/[→]/g, '->')
+    .replace(/[“”]/g, '"')
+    .replace(/[‘’]/g, "'")
+    .replace(/[\\{}]/g, '')
+    .trim();
+}
+
+function getQuestionStatusBadge(item: ExamAnalysisQuestionItem): {
+  label: string;
+  textColor: [number, number, number];
+  fillColor: [number, number, number];
+} {
+  if (item.question_type === 'essay') {
+    if (item.essay_score !== null) {
+      return {
+        label: `SUDAH DIKOREKSI (${item.essay_score}/${item.score_weight})`,
+        textColor: [21, 128, 61],
+        fillColor: [220, 252, 231],
+      };
+    }
+    return {
+      label: 'BELUM DIKOREKSI',
+      textColor: [100, 116, 139],
+      fillColor: [241, 245, 249],
+    };
+  }
+
+  if (item.status === 'correct') {
+    return {
+      label: 'BENAR',
+      textColor: [21, 128, 61],
+      fillColor: [220, 252, 231],
+    };
+  }
+  if (item.status === 'wrong') {
+    return {
+      label: 'SALAH',
+      textColor: [190, 18, 60],
+      fillColor: [255, 228, 230],
+    };
+  }
+  return {
+    label: 'TIDAK DIJAWAB',
+    textColor: [71, 85, 105],
+    fillColor: [241, 245, 249],
+  };
+}
+
+export async function buildStudentAnalysisPdfDoc(
+  analysis: StudentExamAnalysisData
+): Promise<jsPDF> {
+  const { institution, participant, exam, result, kkm_score, snapshot_info, items } = analysis;
+  const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+  const pageWidth = doc.internal.pageSize.getWidth();
+  const pageHeight = doc.internal.pageSize.getHeight();
+  const margin = 14;
+  const contentWidth = pageWidth - margin * 2;
+  const detailTopY = 27;
+  const bottomLimit = pageHeight - 17;
+
+  let y = 14;
+
+  const ensureSpace = (neededHeight: number) => {
+    if (y + neededHeight > bottomLimit) {
+      doc.addPage();
+      y = detailTopY;
+    }
+  };
+
+  const drawWrappedText = (
+    text: string,
+    x: number,
+    maxWidth: number,
+    lineHeight: number,
+    fontStyle: 'normal' | 'bold' | 'italic' = 'normal',
+    fontSize = 9.5,
+    color: [number, number, number] = [15, 23, 42]
+  ) => {
+    doc.setFont('helvetica', fontStyle);
+    doc.setFontSize(fontSize);
+    doc.setTextColor(color[0], color[1], color[2]);
+    const lines = doc.splitTextToSize(text, maxWidth) as string[];
+    for (const line of lines) {
+      ensureSpace(lineHeight + 0.5);
+      doc.text(line, x, y);
+      y += lineHeight;
+    }
+  };
+
+  // ==================== HALAMAN PERTAMA ====================
+  const logoImage = institution.logo_url ? await loadImageForPdf(institution.logo_url) : null;
+  if (logoImage) {
+    try {
+      doc.addImage(logoImage.dataUrl, logoImage.format, margin, y, 16, 16, undefined, 'MEDIUM');
+    } catch {
+      // Ignore invalid logo image and continue rendering text header
+    }
+  }
+
+  const headerTextX = logoImage ? margin + 20 : pageWidth / 2;
+  const headerAlign = logoImage ? 'left' : 'center';
+
+  doc.setTextColor(15, 23, 42);
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(13);
+  doc.text(sanitizePdfText(institution.school_name), headerTextX, y + 5, { align: headerAlign });
+
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(9.5);
+  doc.setTextColor(71, 85, 105);
+  doc.text(
+    sanitizePdfText(`${institution.exam_event_name} · Tahun Pelajaran ${institution.academic_year}`),
+    headerTextX,
+    y + 10.5,
+    { align: headerAlign }
+  );
+
+  y = logoImage ? Math.max(y + 18, 34) : y + 16;
+  doc.setDrawColor(30, 41, 59);
+  doc.setLineWidth(0.6);
+  doc.line(margin, y, pageWidth - margin, y);
+  y += 8;
+
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(13);
+  doc.setTextColor(30, 15, 117);
+  doc.text('LAPORAN HASIL DAN ANALISIS UJIAN SISWA', pageWidth / 2, y, { align: 'center' });
+  y += 7;
+
+  const birthInfo = [participant.birth_place, participant.birth_date].filter(Boolean).join(', ') || '-';
+  const completedFormatted = result.completed_at
+    ? new Date(result.completed_at).toLocaleString('id-ID')
+    : '-';
+
+  autoTable(doc, {
+    startY: y,
+    theme: 'grid',
+    margin: { left: margin, right: margin },
+    tableWidth: contentWidth,
+    head: [['IDENTITAS PESERTA & UJIAN', 'KETERANGAN']],
+    headStyles: { fillColor: [30, 15, 117], textColor: [255, 255, 255], fontSize: 9 },
+    styles: { font: 'helvetica', fontSize: 9, textColor: [15, 23, 42], cellPadding: 2.6 },
+    columnStyles: {
+      0: { fontStyle: 'bold', cellWidth: 58, fillColor: [248, 250, 252] },
+      1: { cellWidth: 'auto' },
+    },
+    body: [
+      ['Nama Sekolah', sanitizePdfText(institution.school_name)],
+      ['Nama Siswa', sanitizePdfText(participant.full_name)],
+      ['Nomor Peserta', sanitizePdfText(participant.exam_number)],
+      ['NISN', sanitizePdfText(participant.nisn || '-')],
+      ['Kelas / Rombel', sanitizePdfText(participant.class_name || '-')],
+      ['Tempat, Tanggal Lahir', sanitizePdfText(birthInfo)],
+      ['Mata Pelajaran', sanitizePdfText(exam.subject_code ? `${exam.subject_name} (${exam.subject_code})` : exam.subject_name)],
+      ['Nama Ujian', sanitizePdfText(exam.title)],
+      ['Tanggal Ujian', sanitizePdfText(exam.exam_date || '-')],
+      ['Waktu Selesai', sanitizePdfText(completedFormatted)],
+    ],
+  });
+
+  y = ((doc as jsPDF & { lastAutoTable?: { finalY: number } }).lastAutoTable?.finalY || y) + 8;
+
+  const scoreStatus = resolveAnalysisScoreStatus(result, items);
+
+  const summaryBody: [string, string][] = [
+    [
+      scoreStatus.isProvisional
+        ? 'Nilai Sementara (Skala 0-100)'
+        : 'Nilai Final (Skala 0-100)',
+      scoreStatus.finalScore.toFixed(2),
+    ],
+    [
+      'Status Nilai',
+      scoreStatus.isProvisional ? 'Nilai Sementara - MENUNGGU KOREKSI ESAI' : 'Nilai Final',
+    ],
+    [
+      `Status Kelulusan (KKM ${kkm_score})`,
+      scoreStatus.isProvisional ? 'MENUNGGU KOREKSI ESAI' : result.passing_status,
+    ],
+    ['Jumlah Soal', String(result.total_questions ?? 0)],
+    ['Jumlah Benar (PG)', String(result.total_correct ?? 0)],
+    ['Jumlah Salah (PG)', String(result.total_wrong ?? 0)],
+    ['Tidak Dijawab', String(result.total_empty ?? 0)],
+  ];
+
+  if (scoreStatus.hasEssays) {
+    summaryBody.push([
+      'Status Koreksi Esai',
+      scoreStatus.isProvisional
+        ? `MENUNGGU KOREKSI ESAI (Sudah Dikoreksi: ${scoreStatus.essayGraded} | Belum Dikoreksi: ${scoreStatus.essayUngraded} dari ${scoreStatus.essayTotal} soal)`
+        : `Selesai (Sudah Dikoreksi: ${scoreStatus.essayGraded} | Belum Dikoreksi: 0 dari ${scoreStatus.essayTotal} soal)`,
+    ]);
+  }
+  summaryBody.push([
+    'Status Integritas',
+    `${result.integrity_status} (${result.violations_count ?? 0} pelanggaran)`,
+  ]);
+
+  autoTable(doc, {
+    startY: y,
+    theme: 'grid',
+    margin: { left: margin, right: margin },
+    tableWidth: contentWidth,
+    head: [['RINGKASAN HASIL UJIAN', 'CAPAIAN']],
+    headStyles: { fillColor: [15, 23, 42], textColor: [255, 255, 255], fontSize: 9 },
+    styles: { font: 'helvetica', fontSize: 9.5, textColor: [15, 23, 42], cellPadding: 2.8 },
+    columnStyles: {
+      0: { fontStyle: 'bold', cellWidth: 72, fillColor: [248, 250, 252] },
+      1: { cellWidth: 'auto', fontStyle: 'bold' },
+    },
+    body: summaryBody,
+  });
+
+  y = ((doc as jsPDF & { lastAutoTable?: { finalY: number } }).lastAutoTable?.finalY || y) + 6;
+
+  if (scoreStatus.isProvisional) {
+    const provisionalNotice = sanitizePdfText(
+      `Catatan Status Nilai (MENUNGGU KOREKSI ESAI): Nilai yang tercantum merupakan Nilai Sementara berdasarkan jawaban yang telah dikoreksi (Sudah Dikoreksi: ${scoreStatus.essayGraded} soal, Belum Dikoreksi: ${scoreStatus.essayUngraded} soal esai). Soal esai yang belum dikoreksi tidak dianggap nilai 0 final; Nilai Final akan diperbarui setelah seluruh soal esai selesai dikoreksi.`
+    );
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(8.3);
+    const provisionalLines = doc.splitTextToSize(provisionalNotice, contentWidth - 8) as string[];
+    const boxHeight = provisionalLines.length * 4.2 + 5;
+    ensureSpace(boxHeight + 4);
+    doc.setFillColor(255, 251, 235);
+    doc.setDrawColor(245, 158, 11);
+    doc.setLineWidth(0.3);
+    doc.roundedRect(margin, y, contentWidth, boxHeight, 1.5, 1.5, 'FD');
+    y += 4.5;
+    drawWrappedText(
+      provisionalNotice,
+      margin + 4,
+      contentWidth - 8,
+      4.2,
+      'normal',
+      8.3,
+      [146, 64, 14]
+    );
+    y += 3;
+  }
+
+  if (snapshot_info.question_count_mismatch || snapshot_info.missing_session_question_ids_count > 0) {
+    const noticeText = sanitizePdfText(
+      `Catatan Integritas Data Historis: Nilai dan statistik tersimpan merujuk pada ${snapshot_info.stored_total_questions} soal saat ujian diselesaikan, sedangkan bank soal aktif saat ini memuat ${snapshot_info.loaded_questions_count} soal. Nilai tersimpan tidak diubah oleh laporan ini.`
+    );
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(8.3);
+    const noticeLines = doc.splitTextToSize(noticeText, contentWidth - 8) as string[];
+    const boxHeight = noticeLines.length * 4.2 + 5;
+    ensureSpace(boxHeight + 4);
+    doc.setFillColor(255, 251, 235);
+    doc.setDrawColor(245, 158, 11);
+    doc.setLineWidth(0.3);
+    doc.roundedRect(margin, y, contentWidth, boxHeight, 1.5, 1.5, 'FD');
+    y += 4.5;
+    drawWrappedText(noticeText, margin + 4, contentWidth - 8, 4.2, 'normal', 8.3, [146, 64, 14]);
+    y += 3;
+  }
+
+  // ==================== HALAMAN BERIKUTNYA: ANALISIS BUTIR SOAL ====================
+  doc.addPage();
+  y = detailTopY;
+
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(11);
+  doc.setTextColor(15, 23, 42);
+  doc.text('RINCIAN ANALISIS JAWABAN PER SOAL', margin, y);
+  y += 6;
+
+  if (items.length === 0) {
+    drawWrappedText(
+      'Data rincian soal pada bank soal untuk ujian ini tidak tersedia atau telah dihapus.',
+      margin,
+      contentWidth,
+      4.5,
+      'italic',
+      9.5,
+      [100, 116, 139]
+    );
+  }
+
+  for (const item of items) {
+    const badge = getQuestionStatusBadge(item);
+    const isEssay = item.question_type === 'essay';
+
+    // Keep at least header + first couple lines together on a page
+    ensureSpace(24);
+
+    // Question header bar
+    doc.setFillColor(248, 250, 252);
+    doc.setDrawColor(203, 213, 225);
+    doc.setLineWidth(0.3);
+    doc.roundedRect(margin, y, contentWidth, 7.5, 1.2, 1.2, 'FD');
+
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(9);
+    doc.setTextColor(15, 23, 42);
+    const leftTitle = `Soal No. ${item.question_number}  ·  ${
+      isEssay ? `Essay / Uraian (Maks: ${item.score_weight})` : `Pilihan Ganda (Bobot: ${item.score_weight})`
+    }`;
+    doc.text(leftTitle, margin + 3, y + 5);
+
+    // Status pill inside header bar
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(7.8);
+    const badgeWidth = Math.min(72, doc.getTextWidth(badge.label) + 6);
+    const badgeX = pageWidth - margin - badgeWidth - 2;
+    doc.setFillColor(badge.fillColor[0], badge.fillColor[1], badge.fillColor[2]);
+    doc.roundedRect(badgeX, y + 1.3, badgeWidth, 4.9, 1, 1, 'F');
+    doc.setTextColor(badge.textColor[0], badge.textColor[1], badge.textColor[2]);
+    doc.text(badge.label, badgeX + badgeWidth / 2, y + 4.8, { align: 'center' });
+
+    y += 11;
+
+    // Question text
+    const qText = sanitizePdfText(item.question_text || '(Soal bergambar)');
+    drawWrappedText(qText, margin + 2, contentWidth - 4, 4.4, 'normal', 9.5, [15, 23, 42]);
+    y += 1.5;
+
+    // Stimulus image if any
+    if (item.image_url) {
+      const qImg = await loadImageForPdf(item.image_url);
+      if (qImg) {
+        try {
+          const props = doc.getImageProperties(qImg.dataUrl);
+          const w = Math.min(64, props.width || 64);
+          const h = Math.min(34, w * ((props.height || 1) / (props.width || 1)));
+          ensureSpace(h + 3);
+          doc.addImage(qImg.dataUrl, qImg.format, margin + 2, y, w, h, undefined, 'MEDIUM');
+          y += h + 3;
+        } catch {
+          // Ignore image decoding failure
+        }
+      }
+    }
+
+    if (isEssay) {
+      // Student answer block
+      const rawAns = item.answer_text.trim();
+      const ansText = rawAns
+        ? sanitizePdfText(rawAns)
+        : '(Peserta tidak mengisi jawaban pada soal ini)';
+      drawWrappedText('Jawaban Siswa:', margin + 2, contentWidth - 4, 4.2, 'bold', 8.8, [51, 65, 85]);
+      drawWrappedText(
+        ansText,
+        margin + 5,
+        contentWidth - 10,
+        4.3,
+        rawAns ? 'normal' : 'italic',
+        9,
+        rawAns ? [15, 23, 42] : [100, 116, 139]
+      );
+      y += 1;
+
+      const scoreText =
+        item.essay_score !== null ? `${item.essay_score} / ${item.score_weight}` : `BELUM DIKOREKSI (Maks: ${item.score_weight})`;
+      const feedbackText = item.essay_feedback.trim()
+        ? sanitizePdfText(item.essay_feedback)
+        : '(Tidak ada catatan koreksi)';
+      drawWrappedText(
+        `Nilai Diberikan: ${scoreText}   |   Catatan Guru: ${feedbackText}`,
+        margin + 2,
+        contentWidth - 6,
+        4.2,
+        'bold',
+        8.5,
+        item.essay_score !== null ? [21, 128, 61] : [100, 116, 139]
+      );
+      y += 4;
+    } else {
+      const options: [OptionKey, string, string][] = [
+        ['A', item.option_a, item.option_a_image],
+        ['B', item.option_b, item.option_b_image],
+        ['C', item.option_c, item.option_c_image],
+        ['D', item.option_d, item.option_d_image],
+      ];
+
+      for (const [optKey, optText, optImage] of options) {
+        const isSelected = item.selected_option === optKey;
+        const isCorrectKey = item.correct_answer === optKey;
+
+        let tag = '';
+        let optColor: [number, number, number] = [30, 41, 59];
+        let optStyle: 'normal' | 'bold' = 'normal';
+
+        if (isSelected && isCorrectKey) {
+          tag = '  [Dipilih Siswa & Kunci Jawaban]';
+          optColor = [21, 128, 61];
+          optStyle = 'bold';
+        } else if (isSelected) {
+          tag = '  [Dipilih Siswa]';
+          optColor = [190, 18, 60];
+          optStyle = 'bold';
+        } else if (isCorrectKey) {
+          tag = '  [Kunci Jawaban]';
+          optColor = [21, 128, 61];
+          optStyle = 'bold';
+        }
+
+        const cleanOpt = sanitizePdfText(optText || (optImage ? '(Gambar Opsi)' : '-'));
+        drawWrappedText(
+          `${optKey}. ${cleanOpt}${tag}`,
+          margin + 5,
+          contentWidth - 10,
+          4.1,
+          optStyle,
+          8.8,
+          optColor
+        );
+
+        if (optImage) {
+          const loadedOptImg = await loadImageForPdf(optImage);
+          if (loadedOptImg) {
+            try {
+              const props = doc.getImageProperties(loadedOptImg.dataUrl);
+              const w = Math.min(36, props.width || 36);
+              const h = Math.min(18, w * ((props.height || 1) / (props.width || 1)));
+              ensureSpace(h + 2);
+              doc.addImage(loadedOptImg.dataUrl, loadedOptImg.format, margin + 9, y, w, h, undefined, 'MEDIUM');
+              y += h + 2;
+            } catch {
+              // Ignore option image decode error
+            }
+          }
+        }
+      }
+
+      y += 1;
+      const summaryLine = `Jawaban Siswa: ${item.selected_option || 'Tidak Dijawab'}   |   Kunci Jawaban: ${
+        item.correct_answer || '-'
+      }   |   Status: ${badge.label}`;
+      drawWrappedText(summaryLine, margin + 2, contentWidth - 4, 4.1, 'bold', 8.4, badge.textColor);
+      y += 4;
+    }
+
+    // Subtle divider between questions
+    ensureSpace(3);
+    doc.setDrawColor(226, 232, 240);
+    doc.setLineWidth(0.2);
+    doc.line(margin, y - 1.5, pageWidth - margin, y - 1.5);
+    y += 2.5;
+  }
+
+  // ==================== RUNNING HEADER & FOOTER PADA SEMUA HALAMAN ====================
+  const pageCount = doc.getNumberOfPages();
+  const identityFooterLeft = sanitizePdfText(
+    `${participant.full_name} (${participant.exam_number}) · ${exam.subject_name} — ${exam.title}`
+  ).slice(0, 92);
+
+  for (let page = 1; page <= pageCount; page += 1) {
+    doc.setPage(page);
+
+    if (page >= 2) {
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(8.5);
+      doc.setTextColor(30, 15, 117);
+      doc.text('LAPORAN HASIL DAN ANALISIS UJIAN SISWA', margin, 11);
+
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(8);
+      doc.setTextColor(71, 85, 105);
+      doc.text(sanitizePdfText(institution.school_name).slice(0, 52), pageWidth - margin, 11, {
+        align: 'right',
+      });
+
+      doc.setFontSize(7.6);
+      const leftHeaderText = sanitizePdfText(
+        `Peserta: ${participant.full_name} (${participant.exam_number}) · Kelas ${participant.class_name}`
+      );
+      const dateSuffix = exam.exam_date ? ` (${exam.exam_date})` : '';
+      const rawExamTitle = sanitizePdfText(`${exam.subject_name} — ${exam.title}`);
+      const trimmedTitle = rawExamTitle.length > 44 ? `${rawExamTitle.slice(0, 41)}...` : rawExamTitle;
+      const rightHeaderText = `${trimmedTitle}${dateSuffix}`;
+      doc.text(leftHeaderText.slice(0, 68), margin, 16.2);
+      doc.text(rightHeaderText, pageWidth - margin, 16.2, { align: 'right' });
+
+      doc.setDrawColor(203, 213, 225);
+      doc.setLineWidth(0.3);
+      doc.line(margin, 20, pageWidth - margin, 20);
+    }
+
+    // Footer on every page
+    doc.setDrawColor(203, 213, 225);
+    doc.setLineWidth(0.25);
+    doc.line(margin, pageHeight - 13, pageWidth - margin, pageHeight - 13);
+
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(7.8);
+    doc.setTextColor(100, 116, 139);
+    doc.text(identityFooterLeft, margin, pageHeight - 8);
+    doc.text(`Halaman ${page} dari ${pageCount}`, pageWidth - margin, pageHeight - 8, {
+      align: 'right',
+    });
+  }
+
+  return doc;
+}
+
+export async function exportStudentAnalysisPDF(analysis: StudentExamAnalysisData): Promise<void> {
+  const doc = await buildStudentAnalysisPdfDoc(analysis);
+  const fileParticipant = safeExportFilePart(
+    `${analysis.participant.exam_number}-${analysis.participant.full_name}`
+  );
+  const fileSubject = safeExportFilePart(analysis.exam.subject_name);
+  doc.save(`analisis-ujian-${fileSubject}-${fileParticipant}.pdf`);
+}
+

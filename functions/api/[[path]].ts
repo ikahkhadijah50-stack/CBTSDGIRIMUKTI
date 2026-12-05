@@ -37,6 +37,7 @@ import {
   randomizeQuestionOrder,
   sortExamsBySession,
 } from '../../src/utils/cbt-logic';
+import { buildQuestionAnalysisItem } from '../../src/utils/exam-analysis';
 import type {
   Exam,
   ExamSessionNumber,
@@ -3094,7 +3095,138 @@ export async function onRequest(context: PagesContext): Promise<Response> {
     }
 
     const adminSessionMatch =
-      /^\/api\/admin\/sessions\/([^/]+)\/(force-submit|extend-time|essays|grade-essays)$/.exec(path);
+      /^\/api\/admin\/sessions\/([^/]+)\/(force-submit|extend-time|essays|grade-essays|analysis)$/.exec(path);
+    if (adminSessionMatch && method === 'GET' && adminSessionMatch[2] === 'analysis') {
+      const sessionId = decodeURIComponent(adminSessionMatch[1]);
+      if (!z.string().uuid().safeParse(sessionId).success) {
+        return failure(400, 'ID sesi ujian tidak valid.');
+      }
+      const [session, result, institution] = await Promise.all([
+        checked(client.from('exam_sessions').select('*').eq('id', sessionId).maybeSingle()),
+        checked(client.from('exam_results').select('*').eq('session_id', sessionId).maybeSingle()),
+        getInstitution(client),
+      ]);
+      if (!session) return failure(404, 'Sesi ujian tidak ditemukan.');
+      if (!result) {
+        return failure(404, 'Data hasil ujian untuk sesi ini belum tersedia.');
+      }
+
+      const [exam, participant] = await Promise.all([
+        checked(client.from('exams').select('*').eq('id', session.exam_id).maybeSingle()),
+        checked(client.from('participants').select('*').eq('id', session.participant_id).maybeSingle()),
+      ]);
+      if (!exam) return failure(404, 'Jadwal ujian tidak ditemukan.');
+      if (!participant) return failure(404, 'Data peserta tidak ditemukan.');
+
+      const subjectPromise = exam.mata_pelajaran_id
+        ? checked(
+            client
+              .from('mata_pelajaran')
+              .select('id, "Mata Pelajaran", "Kode MP", "Nilai KKM"')
+              .eq('id', exam.mata_pelajaran_id)
+              .maybeSingle()
+          )
+        : Promise.resolve(null);
+
+      const questionsPromise = allRows((from, to) => {
+        let query = client.from('questions').select('*').order('question_number').order('id');
+        query = exam.mata_pelajaran_id
+          ? query.eq('mata_pelajaran_id', exam.mata_pelajaran_id)
+          : query.eq('exam_id', exam.id);
+        return query.range(from, to);
+      });
+
+      const answersPromise = allRows((from, to) =>
+        client
+          .from('student_answers')
+          .select('question_id, selected_option, answer_text, essay_score, essay_feedback, graded_at')
+          .eq('session_id', sessionId)
+          .order('id')
+          .range(from, to)
+      ).catch((err: any) => {
+        if (!isMissingMigrationColumnError(err, ['answer_text', 'essay_score', 'essay_feedback', 'graded_at'])) {
+          throw err;
+        }
+        return allRows((from, to) =>
+          client
+            .from('student_answers')
+            .select('question_id, selected_option')
+            .eq('session_id', sessionId)
+            .order('id')
+            .range(from, to)
+        );
+      });
+
+      const [subjectRow, allExamQuestions, sessionAnswers] = await Promise.all([
+        subjectPromise,
+        questionsPromise,
+        answersPromise,
+      ]);
+
+      const effectiveKkm =
+        subjectRow && subjectRow['Nilai KKM'] !== null && subjectRow['Nilai KKM'] !== undefined
+          ? Number(subjectRow['Nilai KKM'])
+          : institution.kkm_score;
+
+      const answerByQId = new Map<string, any>(
+        sessionAnswers.map((ans: any) => [ans.question_id, ans])
+      );
+      const items = (allExamQuestions as Question[])
+        .slice()
+        .sort((a, b) => Number(a.question_number) - Number(b.question_number))
+        .map((q) => buildQuestionAnalysisItem(q, answerByQId.get(q.id)));
+
+      const loadedQuestionIdSet = new Set(items.map((item) => item.question_id));
+      const sessionOrder = Array.isArray(session.question_order) ? (session.question_order as string[]) : [];
+      const missingSessionQuestionIdsCount = sessionOrder.filter(
+        (qid) => typeof qid === 'string' && !loadedQuestionIdSet.has(qid)
+      ).length;
+      const storedTotalQuestions = Number(result.total_questions ?? 0);
+      const essayItems = items.filter((item) => item.question_type === 'essay');
+      const normalizedEssayTotal =
+        result.essay_total !== null && result.essay_total !== undefined
+          ? Number(result.essay_total)
+          : essayItems.length;
+      const normalizedEssayGradedRaw =
+        result.essay_graded !== null && result.essay_graded !== undefined
+          ? Number(result.essay_graded)
+          : essayItems.filter((item) => item.essay_score !== null).length;
+      const normalizedEssayGraded =
+        normalizedEssayTotal > 0 ? Math.min(normalizedEssayGradedRaw, normalizedEssayTotal) : 0;
+      const normalizedEssayStatus =
+        result.essay_grading_status ??
+        (normalizedEssayTotal === 0
+          ? 'none'
+          : normalizedEssayGraded >= normalizedEssayTotal
+          ? 'graded'
+          : 'pending');
+
+      return json({
+        session_id: sessionId,
+        institution: publicInstitution(institution),
+        exam: {
+          ...safeExam(exam, items.length),
+          subject_code: subjectRow ? String(subjectRow['Kode MP'] || '') : '',
+        },
+        participant: participantForClient(participant),
+        result: {
+          ...result,
+          essay_total: normalizedEssayTotal,
+          essay_graded: normalizedEssayGraded,
+          essay_grading_status: normalizedEssayStatus,
+        },
+        kkm_score: effectiveKkm,
+        snapshot_info: {
+          has_question_snapshot: false,
+          stored_total_questions: storedTotalQuestions,
+          loaded_questions_count: items.length,
+          question_count_mismatch: storedTotalQuestions !== items.length,
+          missing_session_question_ids_count: missingSessionQuestionIdsCount,
+        },
+        items,
+      });
+    }
+
     if (adminSessionMatch && method === 'GET' && adminSessionMatch[2] === 'essays') {
       const sessionId = decodeURIComponent(adminSessionMatch[1]);
       if (!z.string().uuid().safeParse(sessionId).success) {

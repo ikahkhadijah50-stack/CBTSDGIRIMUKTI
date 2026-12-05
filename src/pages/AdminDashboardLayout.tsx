@@ -5,6 +5,7 @@ import {
   BookOpen,
   BookOpenCheck,
   CalendarClock,
+  FileSearch,
   FolderArchive,
   IdCard,
   LayoutDashboard,
@@ -30,6 +31,7 @@ import { AdminScoresTab } from './admin/AdminScoresTab';
 import { AdminResetTab } from './admin/AdminResetTab';
 import { AdminSubjectsTab } from './admin/AdminSubjectsTab';
 import { AdminExamCardsTab } from './admin/AdminExamCardsTab';
+import { AdminExamAnalysisTab } from './admin/AdminExamAnalysisTab';
 
 export type AdminTabId =
   | 'dashboard'
@@ -38,6 +40,7 @@ export type AdminTabId =
   | 'soal'
   | 'data_soal'
   | 'nilai'
+  | 'analisis'
   | 'reset'
   | 'mata_pelajaran'
   | 'kartu';
@@ -76,6 +79,7 @@ const NAV_GROUPS: NavGroup[] = [
       { id: 'ujian', label: 'Jadwal Ujian', icon: CalendarClock },
       { id: 'reset', label: 'Monitoring Ujian', icon: Monitor },
       { id: 'nilai', label: 'Rekap Nilai', icon: BarChart3 },
+      { id: 'analisis', label: 'Analisis Hasil Ujian', icon: FileSearch },
       { id: 'kartu', label: 'Cetak Kartu Ujian', icon: IdCard },
     ],
   },
@@ -393,6 +397,13 @@ export const AdminDashboardLayout: React.FC<AdminDashboardLayoutProps> = ({
               )}
               {activeTab === 'nilai' && (
                 <AdminScoresTab data={overview} subjects={subjects} onRefresh={loadOverview} />
+              )}
+              {activeTab === 'analisis' && (
+                <AdminExamAnalysisTab
+                  data={overview}
+                  subjects={subjects}
+                  onUnauthorized={onUnauthorized}
+                />
               )}
               {activeTab === 'reset' && (
                 <AdminResetTab data={overview} onRefresh={loadOverview} />

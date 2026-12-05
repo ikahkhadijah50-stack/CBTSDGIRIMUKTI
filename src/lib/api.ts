@@ -14,6 +14,7 @@ import type {
   SessionTokenMap,
   StudentAnswerMap,
   StudentDashboardData,
+  StudentExamAnalysisData,
   Subject,
   SubjectQuestionStats,
 } from '../types/cbt';
@@ -700,4 +701,13 @@ export async function gradeSessionEssays(
   const data = await res.json();
   if (!res.ok) throw new Error(data.error || 'Gagal menyimpan nilai koreksi essay.');
   return data;
+}
+
+export async function fetchSessionAnalysis(sessionId: string): Promise<StudentExamAnalysisData> {
+  const res = await fetch(`/api/admin/sessions/${encodeURIComponent(sessionId)}/analysis`, {
+    headers: getAdminHeaders(),
+  });
+  const data = await parseJsonSafe(res);
+  assertAdminResponseOk(res, data, 'Gagal memuat detail analisis hasil ujian siswa.');
+  return data as StudentExamAnalysisData;
 }
